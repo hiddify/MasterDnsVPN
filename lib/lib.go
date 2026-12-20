@@ -152,6 +152,7 @@ func New(opts Options) (*Client, error) {
 	cfg.LocalDNSEnabled = false
 	cfg.LocalDNSCachePersist = false
 	cfg.SaveMTUServersToFile = false
+	cfg.AutoSaveRankedResolvers = false // the ranked resolvers are not written back to a resolvers file in the working directory
 
 	if len(opts.Resolvers) == 0 {
 		return nil, errors.New("at least one resolver is required")
