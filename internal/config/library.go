@@ -19,12 +19,6 @@ import (
 	"strings"
 )
 
-// DefaultClientConfig returns the client configuration with every setting at its default,
-// the same values the sample client_config.toml documents.
-func DefaultClientConfig() ClientConfig {
-	return defaultClientConfig()
-}
-
 // ParseResolverEntries reads resolver entries in the client_resolvers.txt formats:
 // "8.8.8.8", "1.1.1.1:5353", "192.168.1.0/30", "192.168.1.0/30:5353", "[2001:db8::1]:53".
 // Empty entries and comments are skipped, an invalid entry is an error. Unlike the resolver
