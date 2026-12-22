@@ -172,6 +172,7 @@ func (e *DiscoveryEngine) Run(ctx context.Context, candidateSets ...[]Connection
 
 	testedKeys := make(map[string]bool, len(scanConnections))
 	qualifiedKeys := make(map[string]struct{})
+	var lossy []QualifiedResolver // passed the MTU test, not the burst //H
 	qualifiedEndpoints := make(map[EndpointKey]struct{}, targetValidResolvers)
 	// Existing Active Paths are already qualified. Preserve them when discovery
 	// resumes, while excluding any that became incompatible with the Session.
@@ -344,6 +345,8 @@ func (e *DiscoveryEngine) Run(ctx context.Context, candidateSets ...[]Connection
 		for _, r := range results {
 			if r.BurstResult.Qualified {
 				qualifiedKeys[r.Connection.Key] = struct{}{}
+			} else { //H
+				lossy = append(lossy, r) //H
 			}
 		}
 		_ = e.pool.Optimize(targetValidResolvers)
@@ -370,6 +373,10 @@ func (e *DiscoveryEngine) Run(ctx context.Context, candidateSets ...[]Connection
 		}
 		e.pool.FinalizeFastStart(requiredKeys, finalCap)
 	}
+
+	if e.pool.ActiveCount() == 0 { //H: every resolver loses packets: better a slow tunnel than none
+		e.admitLossy(lossy, finalCap) //H
+	} //H
 
 	if e.pool.ActiveCount() == 0 {
 		if e.log != nil {

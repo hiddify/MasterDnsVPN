@@ -50,7 +50,7 @@ func TestResetRuntimeBindings(t *testing.T) {
 	c := createTestClient(t)
 	c.last_stream_id = 10
 	c.sessionID = 1
-	c.sessionReady = true
+	c.sessionReady.Store(true)
 	c.socksRateLimit.RecordFailure("10.0.0.1")
 	oldLimiter := c.socksRateLimit
 
@@ -64,7 +64,7 @@ func TestResetRuntimeBindings(t *testing.T) {
 		t.Errorf("expected sessionID 0, got %d", c.sessionID)
 	}
 
-	if c.sessionReady {
+	if c.sessionReady.Load() {
 		t.Error("expected sessionReady false")
 	}
 

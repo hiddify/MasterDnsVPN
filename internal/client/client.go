@@ -11,6 +11,7 @@ package client
 
 import (
 	"context"
+	"errors" //H
 	"fmt"
 	"net"
 	"sync"
@@ -78,7 +79,7 @@ type Client struct {
 	sessionID             uint8
 	sessionCookie         uint8
 	responseMode          uint8
-	sessionReady          bool
+	sessionReady          atomic.Bool // read by Ready while Run writes it
 	initStateMu           sync.Mutex
 	sessionInitReady      bool
 	sessionInitBase64     bool
@@ -144,6 +145,8 @@ type Client struct {
 	socketControl    func(network, address string, rc syscall.RawConn) error //H
 	connectWaitersMu sync.Mutex                                              //H
 	connectWaiters   map[uint16]chan byte                                    //H
+
+	mtuRescan atomic.Bool // the resolvers are tested again from the start (h_mtu_rescan.go) //H
 
 	// Background ranked resolver persistence writer
 	rankedWriter *RankedPersistenceWriter
@@ -402,6 +405,7 @@ func (c *Client) Run(ctx context.Context) error {
 	c.log.Infof("\U0001F504 <cyan>Starting main runtime loop...</cyan>")
 	sessionInitRetryDelay := time.Duration(0)
 	sessionInitRetryFailures := 0
+	unansweredInits := 0 // session inits in a row no resolver got an answer to //H
 
 	// Ensure local DNS cache is loaded from file if persistence is enabled
 	c.ensureLocalDNSCacheLoaded()
@@ -417,13 +421,17 @@ func (c *Client) Run(ctx context.Context) error {
 				if err := c.RunInitialMTUTests(ctx); err != nil {
 					c.log.Errorf("<red>MTU tests failed: %v</red>", err)
 					c.successMTUChecks = false
+					if sessionInitRetryFailures > 0 { //H: a rescan goes on with the backoff of the failed session inits
+						sessionInitRetryFailures++                                                    //H
+						sessionInitRetryDelay = c.nextSessionInitRetryDelay(sessionInitRetryFailures) //H
+					} //H
 					// Wait a bit before retrying or exiting if critical
 					select {
 					case <-ctx.Done():
 						c.notifySessionCloseBurst(time.Second)
 						c.StopAsyncRuntime()
 						return nil
-					case <-time.After(5 * time.Second):
+					case <-time.After(5*time.Second + sessionInitRetryDelay): //H
 					}
 					continue
 				}
@@ -442,13 +450,14 @@ func (c *Client) Run(ctx context.Context) error {
 				}
 
 				c.successMTUChecks = true
+				c.mtuRescan.Store(false) //H
 				if c.resolverHealthStarted.CompareAndSwap(false, true) {
 					go c.runResolverHealthLoop(ctx)
 				}
 				c.ShortPrintBanner()
 			}
 
-			if !c.sessionReady {
+			if !c.sessionReady.Load() {
 				retries := c.cfg.MTUTestRetries
 				if retries < 1 {
 					retries = 3
@@ -457,6 +466,12 @@ func (c *Client) Run(ctx context.Context) error {
 				if err := c.InitializeSession(retries); err != nil {
 					sessionInitRetryFailures++
 					sessionInitRetryDelay = c.nextSessionInitRetryDelay(sessionInitRetryFailures)
+					if !errors.Is(err, ErrSessionInitBusy) { //H: busy is an answer, the resolvers work
+						if unansweredInits++; unansweredInits >= mtuRescanAfterFailures { //H
+							unansweredInits = 0  //H
+							c.prepareMTURescan() //H
+						} //H
+					} //H
 					c.log.Errorf("<red>❌ Session initialization failed: %v</red>", err)
 					c.log.Warnf("<yellow>Session init retry backoff: %s</yellow>", sessionInitRetryDelay)
 					select {
@@ -472,6 +487,7 @@ func (c *Client) Run(ctx context.Context) error {
 
 				sessionInitRetryFailures = 0
 				sessionInitRetryDelay = 0
+				unansweredInits = 0 //H
 				if err := c.StartAsyncRuntime(ctx); err != nil {
 					c.log.Errorf("<red>❌ Async Runtime failed to launch: %v</red>", err)
 					return err

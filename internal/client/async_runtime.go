@@ -239,7 +239,7 @@ func (c *Client) resetSessionState(resetSessionCookie bool) {
 	if c == nil {
 		return
 	}
-	c.sessionReady = false
+	c.sessionReady.Store(false)
 	c.sessionID = 0
 	if resetSessionCookie {
 		c.sessionCookie = 0

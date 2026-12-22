@@ -477,7 +477,7 @@ func (c *Client) runResolverHealthLoop(ctx context.Context) {
 			c.balancer.OptimizeActivePool()
 		}
 
-		if c.cfg.RecheckInactiveServersEnabled {
+		if c.cfg.RecheckInactiveServersEnabled && !c.mtuRescan.Load() { //H: it would test, and reject, them at the old MTU
 			c.runResolverHealthBatch(ctx, recheckInterval, parallelism)
 		}
 

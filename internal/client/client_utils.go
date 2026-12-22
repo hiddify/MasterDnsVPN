@@ -189,7 +189,7 @@ func (c *Client) SessionReady() bool {
 	if c == nil {
 		return false
 	}
-	return c.sessionReady
+	return c.sessionReady.Load()
 }
 
 func (c *Client) SessionID() uint8 {

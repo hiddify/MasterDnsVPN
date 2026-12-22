@@ -162,7 +162,7 @@ func (c *Client) applySessionInitPacket(packet VpnProto.Packet, initPayload []by
 		c.initStateMu.Lock()
 		defer c.initStateMu.Unlock()
 
-		if c.sessionReady {
+		if c.sessionReady.Load() {
 			return nil
 		}
 
@@ -173,7 +173,7 @@ func (c *Client) applySessionInitPacket(packet VpnProto.Packet, initPayload []by
 		if sessionAccept.HasClientPolicySync {
 			c.applySessionClientPolicy(sessionAccept.ClientPolicy)
 		}
-		c.sessionReady = true
+		c.sessionReady.Store(true)
 		c.applySessionCompressionPolicy()
 		c.clearSessionInitBusyUntil()
 		c.resetSessionInitStateLocked()

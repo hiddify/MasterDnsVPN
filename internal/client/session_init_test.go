@@ -96,7 +96,7 @@ func TestApplySessionInitPacketAppliesServerClientPolicy(t *testing.T) {
 		t.Fatalf("applySessionInitPacket returned error: %v", err)
 	}
 
-	if !c.sessionReady {
+	if !c.sessionReady.Load() {
 		t.Fatal("expected session to become ready")
 	}
 	if c.sessionID != 7 || c.sessionCookie != 9 {
@@ -185,7 +185,7 @@ func TestApplySessionInitPacketAcceptsLegacySessionAcceptPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("legacy session accept should still work, got error: %v", err)
 	}
-	if !c.sessionReady {
+	if !c.sessionReady.Load() {
 		t.Fatal("expected legacy session accept to mark session ready")
 	}
 }
