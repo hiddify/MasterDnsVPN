@@ -89,6 +89,12 @@ func ParseFromLabels(labels string, codec *security.Codec) (Packet, error) {
 		return Packet{}, ErrInvalidEncodedData
 	}
 
+	if raw, ok := codec.DecodeBase32AndDecrypt(labels); ok {
+		if packet, err := Parse(raw); err == nil {
+			return packet, nil
+		}
+	}
+
 	raw, err := codec.DecodeStringAndDecrypt(labels)
 	if err != nil {
 		return Packet{}, err

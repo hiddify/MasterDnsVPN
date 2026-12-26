@@ -72,6 +72,9 @@ type Options struct {
 	// Mode is "socks5" (the server connects each stream to the destination given to Dial) or
 	// "tcp" (the server forwards every stream to its fixed target). Empty means "socks5".
 	Mode string
+	// Base32Names writes the queries' names in base32, a-z and 2-7, in place of base36, for a
+	// filter that passes only such names of the domain. The server must know it (this fork's does).
+	Base32Names bool
 	// LogLevel is "debug", "info", "warn" or "error"; empty means "info".
 	LogLevel string
 	// Log receives every log line at or above LogLevel. Nil writes them to standard output.
@@ -184,6 +187,8 @@ func New(opts Options) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("encryption setup: %w", err)
 	}
+
+	codec.SetBase32Names(opts.Base32Names)
 
 	inner := client.New(cfg, log, codec)
 	inner.SetLibraryMode(true)

@@ -61,6 +61,8 @@ type Codec struct {
 	key     []byte
 	encrypt func(dst, src []byte) ([]byte, error)
 	decrypt func(dst, src []byte) ([]byte, error)
+
+	base32Names bool // see SetBase32Names
 }
 
 func NewCodecFromConfig(cfg config.ServerConfig, rawKey string) (*Codec, error) {
@@ -128,7 +130,7 @@ func (c *Codec) EncryptAndEncode(data []byte) (string, error) {
 		return "", ErrInvalidCodecMethod
 	}
 	if c.method == 0 {
-		return baseCodec.Encode(data), nil
+		return c.encodeName(data), nil
 	}
 
 	bufPtr := getCryptoBuffer(len(data) + 64)
@@ -138,7 +140,7 @@ func (c *Codec) EncryptAndEncode(data []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return baseCodec.Encode(encrypted), nil
+	return c.encodeName(encrypted), nil
 }
 
 func (c *Codec) EncryptAndEncodeBytes(data []byte) ([]byte, error) {
@@ -146,7 +148,7 @@ func (c *Codec) EncryptAndEncodeBytes(data []byte) ([]byte, error) {
 		return nil, ErrInvalidCodecMethod
 	}
 	if c.method == 0 {
-		return baseCodec.EncodeToBytes(data), nil
+		return []byte(c.encodeName(data)), nil
 	}
 
 	bufPtr := getCryptoBuffer(len(data) + 64)
@@ -156,7 +158,7 @@ func (c *Codec) EncryptAndEncodeBytes(data []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return baseCodec.EncodeToBytes(encrypted), nil
+	return []byte(c.encodeName(encrypted)), nil
 }
 
 func (c *Codec) DecodeAndDecrypt(data []byte) ([]byte, error) {
